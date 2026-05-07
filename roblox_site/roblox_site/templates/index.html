@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mon Site</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0a0e1a;--surface:#111827;--surface2:#1a2235;
+  --accent:#f59e0b;--accent2:#3b82f6;--text:#e2e8f0;
+  --muted:#64748b;--border:#1e293b;--danger:#ef4444;--success:#10b981;
+}
+html,body{min-height:100vh;background:var(--bg);color:var(--text);font-family:'Nunito',sans-serif}
+.hidden{display:none!important}
+
+/* ── CODE MODAL ── */
+#code-modal{
+  position:fixed;inset:0;background:rgba(0,0,0,0.92);
+  display:flex;align-items:center;justify-content:center;z-index:9999;
+}
+.modal-box{
+  background:var(--surface);border:1px solid #f59e0b55;
+  border-radius:16px;padding:2rem;width:320px;text-align:center;
+}
+.modal-box h3{font-family:'Rajdhani',sans-serif;font-size:1.4rem;color:var(--accent);margin-bottom:0.5rem}
+.modal-box p{color:var(--muted);font-size:0.85rem;margin-bottom:1.2rem}
+.modal-box input{
+  width:100%;padding:0.7rem 1rem;border-radius:8px;
+  border:1px solid var(--border);background:var(--bg);
+  color:var(--text);font-size:1rem;margin-bottom:0.8rem;outline:none;
+  font-family:'Nunito',sans-serif;text-align:center;
+}
+.modal-box input:focus{border-color:var(--accent)}
+.btn-row{display:flex;gap:8px;justify-content:center}
+.btn{padding:0.6rem 1.4rem;border-radius:8px;border:none;cursor:pointer;font-family:'Nunito',sans-serif;font-weight:700;font-size:0.9rem;transition:all .2s}
+.btn-primary{background:var(--accent);color:#000}
+.btn-primary:hover{background:#d97706}
+.btn-cancel{background:var(--surface2);color:var(--muted)}
+.btn-cancel:hover{background:var(--border);color:var(--text)}
+.err-msg{color:var(--danger);font-size:0.8rem;margin-bottom:0.5rem}
+
+/* ── TOPBAR ── */
+#topbar{
+  position:sticky;top:0;z-index:1000;
+  background:rgba(10,14,26,0.96);backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--border);
+  padding:0.5rem 1rem;display:flex;align-items:center;gap:0.8rem;flex-wrap:wrap;
+  min-height:48px;
+}
+#site-name{
+  font-family:'Rajdhani',sans-serif;font-size:1.2rem;font-weight:700;
+  color:var(--accent);letter-spacing:1px;margin-right:auto;
+  outline:none;min-width:40px;
+}
+#site-name[contenteditable="true"]:focus{color:#fff;background:rgba(245,158,11,.1);border-radius:4px;padding:2px 6px}
+.topbar-btn{
+  background:var(--surface2);border:1px solid var(--border);color:var(--text);
+  border-radius:8px;padding:0.35rem 0.9rem;cursor:pointer;font-family:'Nunito',sans-serif;
+  font-weight:600;font-size:0.82rem;display:flex;align-items:center;gap:5px;transition:all .2s;
+}
+.topbar-btn:hover{border-color:var(--accent);color:var(--accent)}
+.topbar-btn.green{background:var(--success);border-color:var(--success);color:#fff}
+.topbar-btn.green:hover{background:#059669}
+.topbar-btn.red{background:var(--danger);border-color:var(--danger);color:#fff}
+#save-ind{font-size:0.75rem;color:var(--success);display:flex;align-items:center;gap:4px;opacity:0;transition:opacity .4s}
+#save-ind.show{opacity:1}
+#live-badge{font-size:0.72rem;background:#10b98122;color:var(--success);border:1px solid #10b98144;border-radius:20px;padding:2px 8px;display:flex;align-items:center;gap:4px}
+#live-badge .dot{width:6px;height:6px;border-radius:50%;background:var(--success);animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ── EDIT TOOLBAR ── */
+#toolbar{
+  background:var(--surface);border-bottom:2px solid var(--accent);
+  padding:0.4rem 0.8rem;flex-wrap:wrap;gap:5px;align-items:center;
+  display:none;
+}
+#toolbar.show{display:flex}
+.tg{display:flex;gap:3px;align-items:center;padding-right:7px;border-right:1px solid var(--border)}
+.tg:last-child{border-right:none}
+.tb{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:5px;padding:3px 7px;cursor:pointer;font-size:0.8rem;transition:all .15s;display:flex;align-items:center;gap:3px;white-space:nowrap}
+.tb:hover{background:var(--accent);color:#000;border-color:var(--accent)}
+.ts{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:5px;padding:3px 5px;font-size:0.78rem;cursor:pointer}
+.tc{width:28px;height:26px;border:1px solid var(--border);border-radius:5px;cursor:pointer;padding:2px;background:var(--surface2)}
+.tb-label{font-size:0.72rem;color:var(--muted);white-space:nowrap}
+
+/* ── PAGE ── */
+#page{min-height:calc(100vh - 50px);padding:0}
+
+/* ── SECTION BLOCKS ── */
+.sblock{position:relative;transition:outline .15s}
+.sblock.edit-mode{cursor:text}
+.sblock.edit-mode:hover{outline:2px dashed #f59e0b44}
+.sblock.selected{outline:2px solid var(--accent)!important}
+.sec-ctrl{
+  position:absolute;right:6px;top:6px;
+  display:none;gap:4px;z-index:50;
+}
+.sblock.selected .sec-ctrl,.sblock.edit-mode:hover .sec-ctrl{display:flex}
+.sc{background:rgba(10,14,26,.95);border:1px solid var(--border);color:var(--text);border-radius:5px;padding:3px 7px;cursor:pointer;font-size:0.72rem;transition:all .15s}
+.sc:hover{background:var(--accent);color:#000}
+.sc.del:hover{background:var(--danger)}
+
+/* ── ADD BAR ── */
+.add-bar{
+  display:none;text-align:center;padding:0.6rem;
+  border:2px dashed var(--border);color:var(--muted);
+  cursor:pointer;font-size:0.85rem;transition:all .2s;
+}
+.edit-mode-on .add-bar{display:block}
+.add-bar:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ── ADD SECTION MODAL ── */
+#add-modal{position:fixed;inset:0;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;z-index:8888}
+.add-box{background:var(--surface);border-radius:16px;padding:1.5rem;width:480px;max-height:80vh;overflow-y:auto}
+.add-box h3{font-family:'Rajdhani',sans-serif;color:var(--accent);margin-bottom:1rem;font-size:1.2rem}
+.type-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.type-btn{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:0.8rem;cursor:pointer;text-align:center;color:var(--text);font-family:'Nunito',sans-serif;font-size:0.85rem;transition:all .2s}
+.type-btn:hover{border-color:var(--accent);color:var(--accent)}
+.type-btn i{display:block;font-size:1.3rem;margin-bottom:4px}
+
+/* ── PROPERTIES PANEL ── */
+#props{
+  position:fixed;right:0;top:48px;width:240px;
+  background:var(--surface);border-left:1px solid var(--border);
+  height:calc(100vh - 48px);overflow-y:auto;padding:1rem;z-index:400;
+  display:none;font-size:0.82rem;
+}
+#props.show{display:block}
+#props h4{font-family:'Rajdhani',sans-serif;color:var(--accent);margin-bottom:0.8rem}
+.pr{margin-bottom:0.7rem}
+.pr label{display:block;color:var(--muted);margin-bottom:3px;font-size:0.76rem}
+.pr input,.pr select,.pr textarea{width:100%;padding:5px 7px;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:5px;font-size:0.8rem;font-family:'Nunito',sans-serif}
+.pr textarea{min-height:70px;resize:vertical}
+.pr input[type=color]{padding:2px;height:28px;cursor:pointer}
+.pr input[type=range]{accent-color:var(--accent)}
+.pr-sep{border:none;border-top:1px solid var(--border);margin:0.8rem 0}
+
+/* ── NOTIFICATION ── */
+#notif{
+  position:fixed;bottom:1.2rem;right:1.2rem;
+  background:var(--success);color:#fff;border-radius:10px;
+  padding:0.7rem 1.1rem;font-weight:600;font-size:0.85rem;
+  z-index:9999;transform:translateY(80px);transition:transform .3s;
+}
+#notif.show{transform:translateY(0)}
+#notif.err{background:var(--danger)}
+</style>
+</head>
+<body>
+
+<!-- CODE MODAL -->
+<div id="code-modal" class="hidden">
+  <div class="modal-box">
+    <h3>🔐 Mode Éditeur</h3>
+    <p>Entre le code d'accès pour modifier le site</p>
+    <input type="password" id="code-inp" placeholder="Code..." onkeydown="if(event.key==='Enter')checkCode()">
+    <div class="err-msg hidden" id="code-err">❌ Code incorrect</div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="checkCode()">Valider</button>
+      <button class="btn btn-cancel" onclick="document.getElementById('code-modal').classList.add('hidden')">Annuler</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD SECTION MODAL -->
+<div id="add-modal" class="hidden">
+  <div class="add-box">
+    <h3>➕ Ajouter une section</h3>
+    <div class="type-grid">
+      <button class="type-btn" onclick="addSection('hero')"><i class="fa fa-star"></i>Héro / Titre</button>
+      <button class="type-btn" onclick="addSection('text')"><i class="fa fa-align-left"></i>Texte libre</button>
+      <button class="type-btn" onclick="addSection('cards')"><i class="fa fa-th-large"></i>Cartes</button>
+      <button class="type-btn" onclick="addSection('banner')"><i class="fa fa-bullhorn"></i>Annonce</button>
+      <button class="type-btn" onclick="addSection('gallery')"><i class="fa fa-images"></i>Galerie images</button>
+      <button class="type-btn" onclick="addSection('video')"><i class="fa fa-video"></i>Vidéo YouTube</button>
+      <button class="type-btn" onclick="addSection('cta')"><i class="fa fa-rocket"></i>Bouton d'action</button>
+      <button class="type-btn" onclick="addSection('divider')"><i class="fa fa-minus"></i>Séparateur</button>
+      <button class="type-btn" onclick="addSection('columns2')"><i class="fa fa-columns"></i>2 Colonnes</button>
+      <button class="type-btn" onclick="addSection('countdown')"><i class="fa fa-clock"></i>Compte à rebours</button>
+      <button class="type-btn" onclick="addSection('embed')"><i class="fa fa-code"></i>HTML custom</button>
+      <button class="type-btn" style="border-color:var(--danger);color:var(--danger)" onclick="closeAddModal()"><i class="fa fa-times"></i>Annuler</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOPBAR -->
+<div id="topbar">
+  <span id="site-name">Mon Site</span>
+  <span id="save-ind"><i class="fa fa-check-circle"></i> Sauvegardé pour tous</span>
+  <div id="live-badge"><span class="dot"></span> LIVE</div>
+  <button class="topbar-btn" id="btn-edit" onclick="openCodeModal()">
+    <i class="fa fa-pen"></i> Modifier
+  </button>
+  <button class="topbar-btn green hidden" id="btn-save" onclick="saveNow()">
+    <i class="fa fa-save"></i> Sauvegarder
+  </button>
+  <button class="topbar-btn" id="btn-props" onclick="toggleProps()" style="display:none">
+    <i class="fa fa-sliders-h"></i> Style
+  </button>
+  <button class="topbar-btn red hidden" id="btn-exit" onclick="exitEdit()">
+    <i class="fa fa-times"></i> Terminer
+  </button>
+</div>
+
+<!-- EDIT TOOLBAR -->
+<div id="toolbar">
+  <div class="tg">
+    <button class="tb" onclick="f('bold')" title="Gras"><i class="fa fa-bold"></i></button>
+    <button class="tb" onclick="f('italic')" title="Italique"><i class="fa fa-italic"></i></button>
+    <button class="tb" onclick="f('underline')" title="Souligné"><i class="fa fa-underline"></i></button>
+    <button class="tb" onclick="f('strikeThrough')" title="Barré"><i class="fa fa-strikethrough"></i></button>
+  </div>
+  <div class="tg">
+    <select class="ts" onchange="f('formatBlock',this.value);this.value=''">
+      <option value="">Bloc...</option>
+      <option value="p">Paragraphe</option>
+      <option value="h1">Titre H1</option>
+      <option value="h2">Titre H2</option>
+      <option value="h3">Titre H3</option>
+      <option value="blockquote">Citation</option>
+      <option value="pre">Code</option>
+    </select>
+    <select class="ts" onchange="setFont(this.value);this.value=''">
+      <option value="">Police...</option>
+      <option value="Nunito">Nunito</option>
+      <option value="Rajdhani">Rajdhani</option>
+      <option value="Georgia">Georgia</option>
+      <option value="'Courier New'">Courier</option>
+      <option value="Arial">Arial</option>
+      <option value="Verdana">Verdana</option>
+    </select>
+    <select class="ts" onchange="setSize(this.value);this.value=''">
+      <option value="">Taille...</option>
+      <option value="12px">12</option><option value="14px">14</option>
+      <option value="16px">16</option><option value="18px">18</option>
+      <option value="20px">20</option><option value="24px">24</option>
+      <option value="28px">28</option><option value="32px">32</option>
+      <option value="40px">40</option><option value="48px">48</option>
+      <option value="64px">64</option><option value="80px">80</option>
+    </select>
+  </div>
+  <div class="tg">
+    <span class="tb-label">Texte</span>
+    <input type="color" class="tc" value="#e2e8f0" onchange="f('foreColor',this.value)" title="Couleur texte">
+    <span class="tb-label">Fond</span>
+    <input type="color" class="tc" value="#111827" onchange="f('hiliteColor',this.value)" title="Fond texte">
+  </div>
+  <div class="tg">
+    <button class="tb" onclick="f('justifyLeft')"><i class="fa fa-align-left"></i></button>
+    <button class="tb" onclick="f('justifyCenter')"><i class="fa fa-align-center"></i></button>
+    <button class="tb" onclick="f('justifyRight')"><i class="fa fa-align-right"></i></button>
+    <button class="tb" onclick="f('justifyFull')"><i class="fa fa-align-justify"></i></button>
+  </div>
+  <div class="tg">
+    <button class="tb" onclick="f('insertUnorderedList')"><i class="fa fa-list-ul"></i></button>
+    <button class="tb" onclick="f('insertOrderedList')"><i class="fa fa-list-ol"></i></button>
+    <button class="tb" onclick="insertLink()"><i class="fa fa-link"></i> Lien</button>
+    <button class="tb" onclick="insertImg()"><i class="fa fa-image"></i> Image</button>
+    <button class="tb" onclick="f('removeFormat')"><i class="fa fa-eraser"></i></button>
+  </div>
+  <div class="tg">
+    <button class="tb" onclick="document.execCommand('undo')"><i class="fa fa-undo"></i></button>
+    <button class="tb" onclick="document.execCommand('redo')"><i class="fa fa-redo"></i></button>
+  </div>
+  <div class="tg">
+    <button class="tb" onclick="openAddModal()"><i class="fa fa-plus"></i> Section</button>
+  </div>
+</div>
+
+<!-- PROPERTIES PANEL -->
+<div id="props">
+  <h4>🎨 Style global</h4>
+  <div class="pr">
+    <label>Titre du site</label>
+    <input type="text" id="p-title" oninput="setSiteTitle(this.value)">
+  </div>
+  <div class="pr">
+    <label>Couleur fond page</label>
+    <input type="color" id="p-bg" value="#0a0e1a" oninput="setCSSVar('--bg',this.value)">
+  </div>
+  <div class="pr">
+    <label>Couleur surface</label>
+    <input type="color" id="p-surface" value="#111827" oninput="setCSSVar('--surface',this.value)">
+  </div>
+  <div class="pr">
+    <label>Couleur accent</label>
+    <input type="color" id="p-accent" value="#f59e0b" oninput="setCSSVar('--accent',this.value)">
+  </div>
+  <div class="pr">
+    <label>Couleur texte</label>
+    <input type="color" id="p-text" value="#e2e8f0" oninput="setCSSVar('--text',this.value)">
+  </div>
+  <hr class="pr-sep">
+  <div id="sec-props" class="hidden">
+    <h4>📦 Section sélectionnée</h4>
+    <div class="pr">
+      <label>Fond section</label>
+      <input type="color" id="p-sec-bg" oninput="setSecStyle('background',this.value)">
+    </div>
+    <div class="pr">
+      <label>Padding haut/bas (px)</label>
+      <input type="range" min="0" max="120" value="32" id="p-sec-pad" oninput="setSecStyle('paddingTop',this.value+'px');setSecStyle('paddingBottom',this.value+'px')">
+    </div>
+    <div class="pr">
+      <label>Padding gauche/droite (px)</label>
+      <input type="range" min="0" max="120" value="32" id="p-sec-padlr" oninput="setSecStyle('paddingLeft',this.value+'px');setSecStyle('paddingRight',this.value+'px')">
+    </div>
+    <div class="pr">
+      <label>Border radius (px)</label>
+      <input type="range" min="0" max="50" value="12" id="p-sec-rad" oninput="setSecStyle('borderRadius',this.value+'px')">
+    </div>
+    <div class="pr">
+      <label>Largeur max (px, 0=illimité)</label>
+      <input type="number" id="p-sec-maxw" placeholder="ex: 1200" oninput="setSecStyle('maxWidth',this.value?this.value+'px':'none')">
+    </div>
+    <div class="pr">
+      <label>CSS personnalisé</label>
+      <textarea id="p-sec-css" placeholder="color: red;\nfont-size: 18px;" oninput="setSecCSS(this.value)"></textarea>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE -->
+<div id="page"></div>
+
+<!-- NOTIFICATION -->
+<div id="notif"></div>
+
+<script>
+// ── SOCKET.IO ──
+const socket = io();
+socket.on('site_updated', (data) => {
+  if (!editMode) {
+    siteData = data;
+    renderPage();
+    notify('🔄 Site mis à jour en direct !');
+  }
+});
+
+let editMode = false, selBlock = null, addAfterID = null;
+let siteData = { sections: [], styles: { title: 'Mon Site', bg: '#0a0e1a', surface: '#111827', accent: '#f59e0b', text: '#e2e8f0' } };
+
+// ── INIT ──
+async function init() {
+  const res = await fetch('/api/load');
+  const data = await res.json();
+  if (data.sections && data.sections.length >= 0) siteData = data;
+  applyStyles();
+  renderPage();
+}
+init();
+
+function applyStyles() {
+  const s = siteData.styles || {};
+  if (s.bg) { document.documentElement.style.setProperty('--bg', s.bg); document.getElementById('p-bg').value = s.bg; }
+  if (s.surface) { document.documentElement.style.setProperty('--surface', s.surface); document.getElementById('p-surface').value = s.surface; }
+  if (s.accent) { document.documentElement.style.setProperty('--accent', s.accent); document.getElementById('p-accent').value = s.accent; }
+  if (s.text) { document.documentElement.style.setProperty('--text', s.text); document.getElementById('p-text').value = s.text; }
+  if (s.title) { document.getElementById('site-name').textContent = s.title; document.getElementById('p-title').value = s.title; document.title = s.title; }
+}
+
+// ── CODE CHECK ──
+function openCodeModal() { document.getElementById('code-modal').classList.remove('hidden'); document.getElementById('code-err').classList.add('hidden'); setTimeout(()=>document.getElementById('code-inp').focus(),100); }
+async function checkCode() {
+  const v = document.getElementById('code-inp').value;
+  const res = await fetch('/api/check-code', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({code:v}) });
+  const d = await res.json();
+  if (d.success) { document.getElementById('code-modal').classList.add('hidden'); enterEdit(); }
+  else { document.getElementById('code-err').classList.remove('hidden'); document.getElementById('code-inp').value=''; }
+}
+
+// ── EDIT MODE ──
+function enterEdit() {
+  editMode = true;
+  document.getElementById('toolbar').classList.add('show');
+  document.getElementById('btn-edit').classList.add('hidden');
+  document.getElementById('btn-save').classList.remove('hidden');
+  document.getElementById('btn-props').style.display = 'flex';
+  document.getElementById('btn-exit').classList.remove('hidden');
+  document.getElementById('page').classList.add('edit-mode-on');
+  document.querySelectorAll('.sblock').forEach(b => enableBlock(b));
+  document.querySelectorAll('.add-bar').forEach(b => b.style.display = 'block');
+  notify('✏️ Mode éditeur activé ! Code: add mika');
+}
+
+function exitEdit() {
+  collectHTML();
+  editMode = false;
+  document.getElementById('toolbar').classList.remove('show');
+  document.getElementById('props').classList.remove('show');
+  document.getElementById('btn-edit').classList.remove('hidden');
+  document.getElementById('btn-save').classList.add('hidden');
+  document.getElementById('btn-props').style.display = 'none';
+  document.getElementById('btn-exit').classList.add('hidden');
+  document.getElementById('page').classList.remove('edit-mode-on');
+  document.querySelectorAll('.sblock').forEach(b => disableBlock(b));
+  document.querySelectorAll('.add-bar').forEach(b => b.style.display = 'none');
+  selBlock = null;
+  document.getElementById('sec-props').classList.add('hidden');
+  saveNow();
+}
+
+function enableBlock(b) {
+  b.classList.add('edit-mode');
+  b.querySelectorAll('h1,h2,h3,h4,h5,h6,p,span,li,td,blockquote,div[data-editable]').forEach(el => {
+    el.setAttribute('contenteditable', 'true');
+    el.addEventListener('input', schedSave);
+  });
+  b.addEventListener('click', () => selectBlock(b));
+}
+function disableBlock(b) {
+  b.classList.remove('edit-mode', 'selected');
+  b.querySelectorAll('[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
+}
+
+function selectBlock(b) {
+  if (!editMode) return;
+  document.querySelectorAll('.sblock').forEach(x => x.classList.remove('selected'));
+  b.classList.add('selected');
+  selBlock = b;
+  document.getElementById('sec-props').classList.remove('hidden');
+}
+
+// ── RENDER ──
+function renderPage() {
+  const pg = document.getElementById('page');
+  pg.innerHTML = '';
+  (siteData.sections || []).forEach(sec => {
+    const wrap = document.createElement('div');
+    wrap.className = 'sblock';
+    wrap.id = sec.id;
+    if (sec.style) Object.assign(wrap.style, sec.style);
+    wrap.innerHTML = `
+      ${sec.html}
+      <div class="sec-ctrl">
+        <button class="sc" onclick="moveBlock('${sec.id}',-1)" title="Monter">▲</button>
+        <button class="sc" onclick="moveBlock('${sec.id}',1)" title="Descendre">▼</button>
+        <button class="sc" onclick="dupBlock('${sec.id}')" title="Dupliquer">⧉</button>
+        <button class="sc del" onclick="delBlock('${sec.id}')" title="Supprimer">✕</button>
+      </div>`;
+    pg.appendChild(wrap);
+    const bar = document.createElement('div');
+    bar.className = 'add-bar';
+    bar.innerHTML = '<i class="fa fa-plus"></i> Ajouter une section ici';
+    bar.style.display = 'none';
+    bar.onclick = () => openAddModal(sec.id);
+    pg.appendChild(bar);
+    if (editMode) enableBlock(wrap);
+  });
+  const finalBar = document.createElement('div');
+  finalBar.className = 'add-bar';
+  finalBar.innerHTML = '<i class="fa fa-plus"></i> Ajouter une section';
+  finalBar.style.display = editMode ? 'block' : 'none';
+  finalBar.onclick = () => openAddModal(null);
+  pg.appendChild(finalBar);
+  applyStyles();
+}
+
+// ── COLLECT HTML BEFORE SAVE ──
+function collectHTML() {
+  const blocks = document.querySelectorAll('.sblock');
+  siteData.sections = [];
+  blocks.forEach(b => {
+    const clone = b.cloneNode(true);
+    clone.querySelector('.sec-ctrl')?.remove();
+    clone.querySelectorAll('[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
+    const style = {};
+    ['background','paddingTop','paddingBottom','paddingLeft','paddingRight','borderRadius','maxWidth'].forEach(p => {
+      if (b.style[p]) style[p] = b.style[p];
+    });
+    siteData.sections.push({ id: b.id, html: clone.innerHTML, style });
+  });
+}
+
+// ── SAVE ──
+let saveTimer = null;
+function schedSave() { clearTimeout(saveTimer); saveTimer = setTimeout(()=>{ collectHTML(); saveNow(); }, 2000); }
+
+async function saveNow() {
+  collectHTML();
+  const res = await fetch('/api/save', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(siteData) });
+  if (res.ok) {
+    const ind = document.getElementById('save-ind');
+    ind.classList.add('show');
+    setTimeout(() => ind.classList.remove('show'), 4000);
+    notify('💾 Sauvegardé pour tous les visiteurs !');
+  }
+}
+
+// ── SECTIONS ──
+const TEMPLATES = {
+  hero: `<div style="padding:5rem 2rem;text-align:center;background:linear-gradient(135deg,#0f172a,#1e1b4b)"><h1 style="font-family:Rajdhani,sans-serif;font-size:3.5rem;font-weight:700;color:var(--accent)">Titre Principal</h1><p style="color:#94a3b8;margin:1rem auto;max-width:600px;font-size:1.1rem">Description de votre jeu ici.</p><button style="background:var(--accent);color:#000;border:none;border-radius:10px;padding:0.9rem 2.5rem;font-size:1.1rem;font-weight:700;cursor:pointer;font-family:Nunito,sans-serif">▶ Jouer</button></div>`,
+  text: `<div style="padding:3rem 2rem;max-width:900px;margin:0 auto"><h2 style="font-family:Rajdhani,sans-serif;font-size:2rem;margin-bottom:1rem;color:var(--accent)">Titre</h2><p style="color:#94a3b8;line-height:1.8">Écris ton contenu ici. Tu peux tout modifier directement en cliquant sur le texte.</p></div>`,
+  cards: `<div style="padding:3rem 2rem"><h2 style="font-family:Rajdhani,sans-serif;font-size:2rem;margin-bottom:1.5rem;color:var(--accent)">Fonctionnalités</h2><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem"><div style="background:var(--surface);border:1px solid #1e293b;border-radius:12px;padding:1.5rem;text-align:center"><div style="font-size:2.5rem;margin-bottom:0.8rem">⚔️</div><h3 style="font-family:Rajdhani,sans-serif;margin-bottom:0.5rem">Carte 1</h3><p style="color:#64748b;font-size:0.9rem">Description ici</p></div><div style="background:var(--surface);border:1px solid #1e293b;border-radius:12px;padding:1.5rem;text-align:center"><div style="font-size:2.5rem;margin-bottom:0.8rem">🏆</div><h3 style="font-family:Rajdhani,sans-serif;margin-bottom:0.5rem">Carte 2</h3><p style="color:#64748b;font-size:0.9rem">Description ici</p></div><div style="background:var(--surface);border:1px solid #1e293b;border-radius:12px;padding:1.5rem;text-align:center"><div style="font-size:2.5rem;margin-bottom:0.8rem">🌍</div><h3 style="font-family:Rajdhani,sans-serif;margin-bottom:0.5rem">Carte 3</h3><p style="color:#64748b;font-size:0.9rem">Description ici</p></div></div></div>`,
+  banner: `<div style="padding:3rem 2rem;text-align:center;background:linear-gradient(135deg,#1e3a5f,#1e1b4b);border-radius:12px;margin:1rem"><h2 style="font-family:Rajdhani,sans-serif;font-size:2rem;margin-bottom:0.5rem;color:var(--accent)">🚀 Annonce importante</h2><p style="color:#94a3b8">Contenu de l'annonce ici.</p></div>`,
+  gallery: `<div style="padding:3rem 2rem"><h2 style="font-family:Rajdhani,sans-serif;font-size:2rem;margin-bottom:1rem;color:var(--accent)">Galerie</h2><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.7rem"><img src="https://placehold.co/400x250/1e293b/64748b?text=Image+1" style="width:100%;border-radius:8px"><img src="https://placehold.co/400x250/1e3a5f/64748b?text=Image+2" style="width:100%;border-radius:8px"><img src="https://placehold.co/400x250/1e293b/64748b?text=Image+3" style="width:100%;border-radius:8px"></div></div>`,
+  video: `<div style="padding:3rem 2rem"><h2 style="font-family:Rajdhani,sans-serif;font-size:2rem;margin-bottom:1rem;color:var(--accent)">Vidéo</h2><div style="position:relative;padding-bottom:56.25%;height:0;border-radius:12px;overflow:hidden"><iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ" style="position:absolute;inset:0;width:100%;height:100%;border:none" allowfullscreen></iframe></div></div>`,
+  cta: `<div style="padding:4rem 2rem;text-align:center"><h2 style="font-family:Rajdhani,sans-serif;font-size:2.8rem;margin-bottom:0.5rem;color:var(--accent)">Prêt à jouer ?</h2><p style="color:#94a3b8;margin-bottom:1.5rem">Rejoins la communauté maintenant !</p><button style="background:var(--accent2,#3b82f6);color:#fff;border:none;border-radius:10px;padding:1rem 3rem;font-size:1.1rem;font-weight:700;cursor:pointer;font-family:Nunito,sans-serif">Rejoindre</button></div>`,
+  divider: `<div style="padding:0.5rem 2rem"><div style="height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent)"></div></div>`,
+  columns2: `<div style="padding:3rem 2rem;display:grid;grid-template-columns:1fr 1fr;gap:2rem"><div><h2 style="font-family:Rajdhani,sans-serif;font-size:1.8rem;margin-bottom:0.8rem;color:var(--accent)">Colonne Gauche</h2><p style="color:#94a3b8;line-height:1.8">Contenu gauche ici.</p></div><div><h2 style="font-family:Rajdhani,sans-serif;font-size:1.8rem;margin-bottom:0.8rem;color:var(--accent)">Colonne Droite</h2><p style="color:#94a3b8;line-height:1.8">Contenu droite ici.</p></div></div>`,
+  countdown: `<div style="padding:3rem 2rem;text-align:center"><h2 style="font-family:Rajdhani,sans-serif;font-size:2rem;margin-bottom:1rem;color:var(--accent)">⏳ Compte à rebours</h2><div id="cd" style="font-family:Rajdhani,sans-serif;font-size:3rem;color:var(--accent);letter-spacing:4px">00:00:00:00</div><p style="color:#64748b;margin-top:0.5rem">Prochain événement</p><script>!function(){var t=new Date;t.setDate(t.getDate()+7);setInterval(function(){var e=t-new Date,d=document.getElementById('cd');if(d&&e>0){var D=Math.floor(e/864e5),H=Math.floor(e%864e5/36e5),M=Math.floor(e%36e5/6e4),S=Math.floor(e%6e4/1e3);d.textContent=('0'+D).slice(-2)+':'+('0'+H).slice(-2)+':'+('0'+M).slice(-2)+':'+('0'+S).slice(-2)}},1e3)}()<\/script></div>`,
+  embed: `<div style="padding:2rem" data-editable="true"><p style="color:#64748b;font-style:italic">Section HTML personnalisée — clique pour modifier</p></div>`
+};
+
+function openAddModal(afterId=null) { addAfterID=afterId; document.getElementById('add-modal').classList.remove('hidden'); }
+function closeAddModal() { document.getElementById('add-modal').classList.add('hidden'); }
+
+function addSection(type) {
+  closeAddModal();
+  const id = 's' + Date.now();
+  const sec = { id, html: TEMPLATES[type]||TEMPLATES.text, style: {} };
+  if (addAfterID) {
+    const idx = siteData.sections.findIndex(s=>s.id===addAfterID);
+    siteData.sections.splice(idx+1,0,sec);
+  } else { siteData.sections.push(sec); }
+  renderPage();
+  schedSave();
+  notify('✅ Section ajoutée !');
+}
+
+function moveBlock(id, dir) {
+  collectHTML();
+  const i = siteData.sections.findIndex(s=>s.id===id);
+  const ni = i+dir;
+  if (ni<0||ni>=siteData.sections.length) return;
+  [siteData.sections[i],siteData.sections[ni]]=[siteData.sections[ni],siteData.sections[i]];
+  renderPage(); schedSave();
+}
+function dupBlock(id) {
+  collectHTML();
+  const i = siteData.sections.findIndex(s=>s.id===id);
+  const copy = { ...siteData.sections[i], id:'s'+Date.now() };
+  siteData.sections.splice(i+1,0,copy);
+  renderPage(); schedSave(); notify('⧉ Section dupliquée !');
+}
+function delBlock(id) {
+  if (!confirm('Supprimer cette section ?')) return;
+  siteData.sections = siteData.sections.filter(s=>s.id!==id);
+  selBlock = null;
+  document.getElementById('sec-props').classList.add('hidden');
+  renderPage(); schedSave();
+}
+
+// ── FORMATTING ──
+function f(cmd,val=null){document.execCommand(cmd,false,val);schedSave();}
+function setFont(v){document.execCommand('styleWithCSS',false,true);document.execCommand('fontName',false,v);schedSave();}
+function setSize(v){const s=window.getSelection();if(s&&s.rangeCount&&!s.isCollapsed){const r=s.getRangeAt(0);const sp=document.createElement('span');sp.style.fontSize=v;try{r.surroundContents(sp);}catch(e){}}schedSave();}
+function insertLink(){const u=prompt('URL:','https://');if(u)f('createLink',u);}
+function insertImg(){const u=prompt('URL de l\'image:','https://');if(u){document.execCommand('insertHTML',false,`<img src="${u}" style="max-width:100%;border-radius:8px;display:block;margin:0.5rem 0">`);schedSave();}}
+
+// ── STYLES ──
+function setCSSVar(varName,val){document.documentElement.style.setProperty(varName,val);if(!siteData.styles)siteData.styles={};const map={'--bg':'bg','--surface':'surface','--accent':'accent','--text':'text'};if(map[varName])siteData.styles[map[varName]]=val;schedSave();}
+function setSiteTitle(v){document.getElementById('site-name').textContent=v;document.title=v;if(!siteData.styles)siteData.styles={};siteData.styles.title=v;schedSave();}
+function toggleProps(){document.getElementById('props').classList.toggle('show');document.getElementById('p-title').value=siteData.styles?.title||'Mon Site';}
+function setSecStyle(prop,val){if(!selBlock)return;selBlock.style[prop]=val;schedSave();}
+function setSecCSS(raw){if(!selBlock)return;raw.split(';').forEach(r=>{const[p,v]=r.split(':');if(p&&v)selBlock.style[p.trim().replace(/-([a-z])/g,(m,c)=>c.toUpperCase())]=v.trim();});schedSave();}
+
+// ── NOTIFY ──
+function notify(msg,isErr=false){const n=document.getElementById('notif');n.textContent=msg;n.className='notif'+(isErr?' err':'');n.classList.add('show');setTimeout(()=>n.classList.remove('show'),3500);}
+
+// ENTER KEY in code modal
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.getElementById('code-modal').classList.add('hidden');document.getElementById('add-modal').classList.add('hidden');}});
+</script>
+</body>
+</html>
